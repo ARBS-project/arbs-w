@@ -550,7 +550,8 @@ unix:!macx: {
     INSTALLS += target desktop icons appstream
 }
 win32 {
-    RC_ICONS = moonlight.ico
+    # ARBS-W H032: ARBS icon (copy of arbs/branding/ico/arbs.ico). moonlight.ico stays in the tree, unused on Windows.
+    RC_ICONS = arbs.ico
     QMAKE_TARGET_COMPANY = ARBS project
     QMAKE_TARGET_DESCRIPTION = ARBS-W (based on Moonlight-qt)
     QMAKE_TARGET_PRODUCT = ARBS-W

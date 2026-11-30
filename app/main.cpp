@@ -984,7 +984,19 @@ int main(int argc, char *argv[])
 #ifndef Q_OS_DARWIN
     // Set the window icon except on macOS where we want to keep the
     // modified macOS 11 style rounded corner icon.
+#ifdef ARBS_W
+    // ARBS-W H032: ARBS icon. One PNG per size (16 / 20 / 24 are the hand-drawn small versions from
+    // arbs/branding) so the title bar and taskbar never get a scaled-down master.
+    {
+        QIcon arbsIcon;
+        for (int size : {16, 20, 24, 32, 48, 64, 128, 256}) {
+            arbsIcon.addFile(QString(":/res/arbs-%1.png").arg(size), QSize(size, size));
+        }
+        app.setWindowIcon(arbsIcon);
+    }
+#else
     app.setWindowIcon(QIcon(":/res/moonlight.svg"));
+#endif
 #endif
 
     // This is necessary to show our icon correctly on Wayland

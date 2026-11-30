@@ -1958,12 +1958,17 @@ void Session::exec()
 
     m_InputHandler->setWindow(m_Window);
 
+#ifdef ARBS_W
+    // ARBS-W H032: ARBS icon at exactly ICON_SIZE (32 on Windows) from the PNG copy of arbs/branding.
+    QImage svgImage = QImage(QString(":/res/arbs-%1.png").arg(ICON_SIZE)).convertToFormat(QImage::Format_RGBA8888);
+#else
     QSvgRenderer svgIconRenderer(QString(":/res/moonlight.svg"));
     QImage svgImage(ICON_SIZE, ICON_SIZE, QImage::Format_RGBA8888);
     svgImage.fill(0);
 
     QPainter svgPainter(&svgImage);
     svgIconRenderer.render(&svgPainter);
+#endif
     SDL_Surface* iconSurface = SDL_CreateRGBSurfaceWithFormatFrom((void*)svgImage.constBits(),
                                                                   svgImage.width(),
                                                                   svgImage.height(),
