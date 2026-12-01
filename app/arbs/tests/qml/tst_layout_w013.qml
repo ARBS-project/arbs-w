@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// ARBS-W UI2 (CC_TASK_UI2_S2 1, 2-4): checks of the ARBS-W 0.1.3 table and page (counts, RG-01 silence option gone,
-// host audio shown the other way round, Restore defaults refresh, bitrate row). Offscreen, mock singletons.
+// ARBS-W UI2 (CC_TASK_UI2_S2 1, 2-4): checks of the ARBS-W page (counts on screen = counts from the table, RG-01 silence
+// option gone, column split, host audio shown the other way round, Restore defaults refresh, bitrate row). Offscreen, mock
+// singletons. No tier decision (Q3, Q5, counts) is fixed here - the table is the only source (EA-UI2-R-03); only the RG-01
+// silence row is guarded on purpose. Also runs against table copies (run_qml_tests.ps1 -LayoutEdit).
 import QtQuick 2.9
 import QtQuick.Controls 2.2
 import QtTest 1.2
@@ -61,20 +63,49 @@ Item {
             return Layout.rows.filter(function (r) { return r.key === key })[0]
         }
 
-        function test_counts() {
-            var n = { basic: 0, advanced: 0, hidden: 0 }
-            Layout.rows.forEach(function (r) { n[r.tier]++ })
-            compare(Layout.rows.length, 54)
-            compare(n.basic, 14)
-            compare(n.advanced, 37)
-            compare(n.hidden, 3)
+        // rows placed on the page in a tier (loaded row items; a row may still hide itself, e.g. "Use Default" at the default)
+        function placedRows(tier) {
+            var n = 0
+            walk(view.contentItem, function (it) {
+                if (it.objectName && it.objectName.indexOf("row:") === 0 && it.rowTier === tier && it.status === Loader.Ready) n++
+            })
+            return n
         }
 
-        function test_hidden_rows() {
+        function tierShown(tier) {
+            var found = null
+            walk(view.contentItem, function (it) { if (it.objectName === "tier:" + tier) found = it })
+            return found !== null && found.visible
+        }
+
+        function tableCount(tier) {
+            return Layout.rows.filter(function (r) { return r.tier === tier }).length
+        }
+
+        // the behaviour tests below need their row on screen; a row hidden in the table is skipped, not failed
+        function needShown(key) {
+            if (row(key) === undefined || row(key).tier === "hidden") skip(key + " is hidden in the table")
+        }
+
+        // counts on screen = counts computed from the table (EA-UI2-R-03: no fixed numbers, a one-row edit keeps this green)
+        function test_counts() {
+            compare(placedRows("basic"), tableCount("basic"), "basic rows placed")
+            compare(placedRows("advanced"), tableCount("advanced"), "advanced rows placed")
+            compare(placedRows("hidden"), 0, "hidden rows placed")
+            verify(tierShown("basic"), "basic block shown (folded)")
+            verify(!tierShown("advanced"), "advanced block hidden while folded")
+            view.advancedExpanded = true
+            wait(50)
+            verify(tierShown("basic"), "basic block shown (open)")
+            verify(tierShown("advanced"), "advanced block shown when open")
+            compare(tableCount("basic") + tableCount("advanced") + tableCount("hidden"), Layout.rows.length)
+        }
+
+        // RG-01 SAFETY GUARD (intended, keep): the silence handling row stays hidden with fixed 4 and has no control on the
+        // page. Moving "arbssilence" to basic/advanced in SettingsLayout.js fails here ON PURPOSE (motor noise while idle).
+        function test_rg01_silence_row_stays_hidden_fixed_4() {
             compare(row("arbssilence").tier, "hidden")
             compare(row("arbssilence").fixed, 4)
-            compare(row("richpresence").fixed, true)
-            compare(row("renderer").fixed, 0)
             verify(view.rowComponents["arbssilence"] === undefined, "silence option removed (RG-01)")
             view.advancedExpanded = true
             wait(50)
@@ -85,28 +116,32 @@ Item {
             })
         }
 
-        // CC_TASK_UI2_S2 Q3: strength, trigger vibration, trigger strength (+ status, Restore defaults) basic; tuning advanced
-        function test_haptics_tiers() {
-            ["arbs_status", "arbsamp", "arbstrigger", "arbstriggerstrength", "arbs_restore_defaults"].forEach(function (k) {
-                compare(row(k).tier, "basic", k)
-                compare(row(k).section, "controller", k)
-            })
-            ;["arbsgain", "arbsgate", "arbscurve", "arbstaps", "arbsjitterfixed"].forEach(function (k) {
-                compare(row(k).tier, "advanced", k)
-                compare(row(k).section, "controller", k)
-            })
-            compare(row("gameopts").tier, "advanced")  // Q5
-        }
-
+        // two columns: every section with rows of the tier appears once, in screen order, left part then right part,
+        // split where the row counts of the two columns are closest - all computed from the table
         function test_section_columns() {
-            compare(view.sectionsForColumn("basic", 0), ["display"])
-            compare(view.sectionsForColumn("basic", 1), ["controller", "audio", "about"])
-            compare(view.sectionsForColumn("advanced", 0), ["display", "controller"])
-            compare(view.sectionsForColumn("advanced", 1), ["audio", "input", "connection", "diagnostics", "about"])
+            ["basic", "advanced"].forEach(function (tier) {
+                var expected = Layout.sections.filter(function (s) {
+                    return Layout.rows.some(function (r) { return r.section === s && r.tier === tier })
+                })
+                var left = view.sectionsForColumn(tier, 0)
+                var right = view.sectionsForColumn(tier, 1)
+                compare(left.concat(right), expected, tier)
+                if (expected.length >= 2) {
+                    verify(left.length > 0 && right.length > 0, tier + ": both columns used")
+                    var n = function (secs) {
+                        return Layout.rows.filter(function (r) { return r.tier === tier && secs.indexOf(r.section) >= 0 }).length
+                    }
+                    var diff = Math.abs(n(left) - n(right))
+                    for (var k = 1; k < expected.length; k++) {
+                        verify(diff <= Math.abs(n(expected.slice(0, k)) - n(expected.slice(k))), tier + ": split " + k + " is closer")
+                    }
+                }
+            })
         }
 
         // UI2: "Play audio on the host PC too" = playAudioOnHost as is (upstream showed "Mute host PC speakers" = !value)
         function test_host_audio_shown_reversed() {
+            needShown("hostaudio")
             var cb = rowItem("hostaudio")
             verify(cb !== null)
             compare(cb.checked, false)
@@ -119,6 +154,9 @@ Item {
         }
 
         function test_restore_defaults_refreshes_rows() {
+            needShown("arbsamp")
+            needShown("arbstrigger")
+            needShown("arbs_restore_defaults")
             var amp = first(rowItem("arbsamp"), ComboBox)
             var trig = rowItem("arbstrigger")
             StreamingPreferences.arbsAmp = 40
@@ -134,6 +172,8 @@ Item {
         }
 
         function test_bitrate_row_follows_prefs() {
+            needShown("bitrate")
+            needShown("autoadjustbitrate")
             var slider = first(rowItem("bitrate"), Slider)
             compare(slider.value, 20000)
             StreamingPreferences.bitrateKbps = 35000

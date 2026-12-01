@@ -2810,9 +2810,11 @@ std::vector<std::string> serKeys() {
 }
 }  // namespace
 
+// Rules only. Which option is basic/advanced/hidden is decided by the table alone (EA-UI2-R-03), so no tier counts are
+// fixed here: a one-row edit of SettingsLayout.js must not break this test (the screen side: tests/qml/*.qml).
 TEST(ui2_layout, parse_and_rules) {
     const std::vector<layout::Row> rows = loadLayout();
-    CHECK_EQ(rows.size(), static_cast<size_t>(54));
+    CHECK(!rows.empty());
     const std::vector<std::string> problems = layout::validate(rows);
     std::string all;
     for (const std::string& p : problems) all += p + "; ";
@@ -2823,9 +2825,9 @@ TEST(ui2_layout, parse_and_rules) {
         advanced += r.tier == "advanced";
         hidden += r.tier == "hidden";
     }
-    CHECK_EQ(basic, 14);
-    CHECK_EQ(advanced, 37);
-    CHECK_EQ(hidden, 3);
+    CHECK_EQ(static_cast<size_t>(basic + advanced + hidden), rows.size());   // every row has one known tier
+    mt::report().push_back("ui2_layout tiers from the table: basic=" + std::to_string(basic) + " advanced=" +
+                           std::to_string(advanced) + " hidden=" + std::to_string(hidden));
 }
 
 // every settings key the app stores is in the table exactly once (internal keys excepted)
@@ -2854,13 +2856,38 @@ TEST(ui2_layout, every_setting_key_once) {
     }
 }
 
-// hidden rows: the fixed value is what reload() hands on; silence 4 reaches the engine whatever was stored (RG-01)
+// hidden rows: the fixed value is what reload() hands on - for every hidden row with "fixed" in the table, nothing else
+// (the list comes from the table, not from this test: EA-UI2-R-03)
 TEST(ui2_layout, hidden_fixed_reaches_engine) {
-    const std::map<std::string, std::string> fixed = layout::hiddenFixed(loadLayout());
-    CHECK_EQ(fixed.size(), static_cast<size_t>(3));
-    CHECK(fixed.count("arbssilence") == 1 && fixed.at("arbssilence") == std::to_string(settings::kSilenceFixed));
-    CHECK(fixed.count("renderer") == 1 && fixed.at("renderer") == "0");
-    CHECK(fixed.count("richpresence") == 1 && fixed.at("richpresence") == "true");
+    const std::vector<layout::Row> rows = loadLayout();
+    const std::map<std::string, std::string> fixed = layout::hiddenFixed(rows);
+    size_t expected = 0;
+    for (const layout::Row& r : rows) {
+        for (const std::string& k : layout::splitKeys(r.key)) {
+            if (r.tier == "hidden" && r.hasFixed) {
+                expected++;
+                CHECK_MSG(fixed.count(k) == 1 && fixed.at(k) == r.fixed, k);
+            } else {
+                CHECK_MSG(fixed.count(k) == 0, "fixed value for a shown row or a hidden row without fixed: " + k);
+            }
+        }
+    }
+    CHECK_EQ(fixed.size(), expected);
+}
+
+// RG-01 SAFETY GUARD (intended, keep): the silence handling row must stay hidden with fixed 4 (send nothing while
+// silent, same as ARBS-A 0.1.2, EA-H033-R-02). Changing the "arbssilence" row to basic/advanced or another value makes this
+// test fail ON PURPOSE - it is the one table row that is not free to edit (motor noise while idle).
+TEST(ui2_layout, rg01_silence_row_must_stay_hidden_fixed_4) {
+    const std::vector<layout::Row> rows = loadLayout();
+    const auto it = std::find_if(rows.begin(), rows.end(), [](const layout::Row& r) { return r.key == "arbssilence"; });
+    CHECK_MSG(it != rows.end(), "arbssilence row missing (the stored key still exists, so it must be a hidden row)");
+    if (it == rows.end()) return;
+    CHECK_MSG(it->tier == "hidden", "RG-01: arbssilence must stay hidden, is " + it->tier);
+    CHECK_MSG(it->hasFixed && it->fixed == std::to_string(settings::kSilenceFixed), "RG-01: arbssilence must be fixed 4");
+    const std::map<std::string, std::string> fixed = layout::hiddenFixed(rows);
+    CHECK(fixed.count("arbssilence") == 1);
+    if (fixed.count("arbssilence") != 1) return;
     // reload(): stored value replaced by the fixed text, converted with toInt(), then normalised
     ArbsSettings s;
     s.silence = std::stoi(fixed.at("arbssilence"));
@@ -2942,11 +2969,15 @@ TEST(ui2_layout, korean_for_every_settings_text) {
 // CC_TASK_UI2_S2: the table as CSV (key,common_id,section,tier,order,fixed,label_key), written to <scratch>\layout_W.csv;
 // client-w\scripts\arbs-w-layout-export.ps1 copies it to out\UI2\layout_W.csv
 TEST(ui2_layout, export_csv) {
-    const std::string csv = layout::toCsv(loadLayout());
+    const std::vector<layout::Row> rows = loadLayout();
+    const std::string csv = layout::toCsv(rows);
     CHECK(csv.rfind("key,common_id,section,tier,order,fixed,label_key\n", 0) == 0);
-    CHECK_EQ(std::count(csv.begin(), csv.end(), '\n'), 55);
-    CHECK(csv.find("\nwidth/height,resolution,display,basic,10,,Resolution\n") != std::string::npos);
-    CHECK(csv.find("\narbssilence,silence_mode,controller,hidden,900,4,Silence handling\n") != std::string::npos);
+    CHECK_EQ(static_cast<size_t>(std::count(csv.begin(), csv.end(), '\n')), rows.size() + 1);   // header + one per row
+    for (const layout::Row& r : rows) {   // every row's first columns, as written in the table (no row fixed by hand)
+        const std::string head = "\n" + r.key + "," + r.commonId + "," + r.section + "," + r.tier + "," +
+                                 std::to_string(r.order) + "," + (r.hasFixed ? r.fixed : std::string()) + ",";
+        CHECK_MSG(csv.find(head) != std::string::npos, r.key);
+    }
     CHECK(csv.find("ASB") == std::string::npos);
     const std::string out = scratchDir() + "\\layout_W.csv";
     std::ofstream f(out, std::ios::binary | std::ios::trunc);
