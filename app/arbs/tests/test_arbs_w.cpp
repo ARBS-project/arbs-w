@@ -2715,7 +2715,7 @@ TEST(r1b_update, user_agent_and_endpoint) {
 }
 
 // H033 RG-01 "APEX 잔류 진동" (docs/REGRESSION_WATCH.md 4-1 T5/T6, W side). The engine scenarios themselves are in
-// corerbs-core	ests	est_rg01.cpp (run_tests.bat rg01). Here: the settings ARBS-W really hands to the engine
+// core/arbs-core/tests/test_rg01.cpp (run_tests.bat rg01). Here: the settings ARBS-W really hands to the engine
 // (new install, Restore defaults, out-of-list value) give silence mode 4, and with that config 10 s of silence after
 // activation sends no isolated neutral 0x57 (the faint motor noise of mode 1).
 namespace {
