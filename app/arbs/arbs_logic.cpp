@@ -837,6 +837,8 @@ std::string prefsDumpText(const PrefsSource& p, const char* edition) {
     s += std::string("gamepadmouse=") + (p.gamepadMouse ? "true" : "false") + " 출처=" + srcWord(p.gamepadMouseFromFile) + "\n";
     s += std::string("detectnetblocking=") + (p.netBlock ? "true" : "false") + " 출처=" + srcWord(p.netBlockFromFile) + "\n";
     s += "arbssilence=" + std::to_string(p.silence) + " 출처=" + srcWord(p.silenceFromFile) + "\n";
+    // UI2: number of hidden settings whose fixed value came from the layout table (-1 = table not read)
+    s += "layout_fixed=" + std::to_string(p.layoutFixed) + "\n";
     return s;
 }
 

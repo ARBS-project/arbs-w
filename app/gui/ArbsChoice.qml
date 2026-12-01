@@ -4,7 +4,8 @@ import QtQuick.Controls 2.2
 import StreamingPreferences 1.0
 
 // ARBS-W (B2 D9): one APEX setting = title + combo box bound to StreamingPreferences[prefKey].
-// options = [{ text: "...", val: <value> }, ...]. sync() re-reads the preference (used after "Restore ASB defaults").
+// options = [{ text: "...", val: <value> }, ...]. sync() re-reads the preference; it runs on every
+// StreamingPreferences.arbsChanged (e.g. after "Restore defaults", UI2).
 Column {
     id: choiceRoot
     property string title
@@ -32,6 +33,11 @@ Column {
         text: choiceRoot.title
         font.pointSize: 12
         wrapMode: Text.Wrap
+    }
+
+    Connections {
+        target: StreamingPreferences
+        function onArbsChanged() { choiceRoot.sync() }
     }
 
     AutoResizingComboBox {

@@ -54,7 +54,7 @@ Check 'main.cpp all 8 sizes' ($main.Contains('{16, 20, 24, 32, 48, 64, 128, 256}
 $ses = Text 'streaming\session.cpp'
 Check 'session.cpp ARBS_W streaming window icon res/arbs-<ICON_SIZE>.png' ($ses -match '#ifdef ARBS_W\s+// ARBS-W H032[^\n]*\n\s+QImage svgImage = QImage\(QString\(":/res/arbs-%1\.png"\)\.arg\(ICON_SIZE\)\)\.convertToFormat\(QImage::Format_RGBA8888\);\s+#else')
 Check 'session.cpp ICON_SIZE 32 on Windows (png exists)' (($ses -match '#define ICON_SIZE 32') -and ($qrc.Contains('<file>res/arbs-32.png</file>')) -and ($qrc.Contains('<file>res/arbs-64.png</file>')))
-Check 'version 0.1.2' ((Text 'arbs\arbs_w_version.txt').Trim() -eq '0.1.2')
+Check 'version 0.1.3 (UI2)' ((Text 'arbs\arbs_w_version.txt').Trim() -eq '0.1.3')
 Check 'Moonlight base version unchanged 6.2.0' ((Text 'version.txt').Trim() -eq '6.2.0')
 
 if ($Exe -ne '' -or $CaptureDir -ne '') {

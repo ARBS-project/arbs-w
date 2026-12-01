@@ -20,6 +20,7 @@
 #include <filesystem>
 #include <fstream>
 #include <iterator>
+#include <map>
 #include <mutex>
 #include <sstream>
 #include <string>
@@ -31,6 +32,7 @@
 #include "arbs/protocol.h"
 #include "fakes.h"
 #include "arbs_identity.h"
+#include "arbs_layout.h"
 #include "arbs_log.h"
 #include "arbs_logic.h"
 #include "arbs_policy.h"
@@ -322,7 +324,10 @@ TEST(w_settings, asb_defaults_and_normalize) {
     ok.taps = 641;
     ok.jitterFixedMs = 80;
     ok.triggerStrength = 0;
-    n = settings::normalize(ok);
+    int okChanged = -1;
+    n = settings::normalize(ok, &okChanged);
+    CHECK_EQ(okChanged, 2);  // gain snapped to 4.0 and (UI2/RG-01) the stored silence 3 read as the fixed 4
+    CHECK_EQ(n.silence, 4);
     CHECK_EQ(n.amp, 40);
     CHECK_NEAR(n.gain, 4.0, 0);
     CHECK_EQ(n.taps, 641);
@@ -348,7 +353,7 @@ TEST(w_settings, engine_config_mapping) {
     s.amp = 60;
     s.gain = 2.0;
     s.gatePct = 2;
-    s.silence = 2;  // non-default (W default is 4)
+    s.silence = 2;  // old stored value: UI2/RG-01 fixes silence at 4, so the engine still gets 4
     s.curve = 1;
     s.taps = 161;
     s.jitterFixedMs = 32;
@@ -359,7 +364,7 @@ TEST(w_settings, engine_config_mapping) {
     CHECK_EQ(c.cap, 60);
     CHECK_NEAR(c.gain, 2.0, 0);
     CHECK_NEAR(c.gatePct, 2.0, 0);
-    CHECK_EQ(c.silence, 2);
+    CHECK_EQ(c.silence, 4);
     CHECK(!c.asbCurve);
     CHECK_EQ(c.taps, 161);
     CHECK_EQ(c.jitterFixedMs, 32);
@@ -2404,8 +2409,10 @@ TEST(b4b_w, prefs_dump_text) {
     p.iniFormat = true;
     CHECK_MSG(prefsDumpText(p, "b2g") ==
                   "edition=b2g\nini=없음\ngamepadmouse=false 출처=기본값\ndetectnetblocking=false 출처=기본값\n"
-                  "arbssilence=4 출처=기본값\n",
+                  "arbssilence=4 출처=기본값\nlayout_fixed=-1\n",
               prefsDumpText(p, "b2g"));
+    p.layoutFixed = 3;  // UI2: hidden settings fixed by SettingsLayout.js
+    CHECK(prefsDumpText(p, "x").find("\nlayout_fixed=3\n") != std::string::npos);
     p.iniExists = true;
     p.gamepadMouse = true;
     p.gamepadMouseFromFile = true;
@@ -2752,10 +2759,200 @@ TEST(rg01_w, default_settings_send_nothing_while_idle) {
     bad.silence = 9;
     CHECK_EQ(settings::normalize(bad).silence, 4);
     CHECK_EQ(rg01IsolatedNeutrals(toEngineConfig(ArbsSettings())), 0);
-    ArbsSettings m1;
-    m1.silence = 1;  // user-chosen mode 1 is kept (W never migrates) and the proxy shows its keepalive
-    const int n1 = rg01IsolatedNeutrals(toEngineConfig(m1));
+    // UI2 (ARBS-W 0.1.3, same rule as ARBS-A 0.1.2): an old stored mode 1..3 no longer reaches the engine
+    for (int old = 1; old <= 3; old++) {
+        ArbsSettings m;
+        m.silence = old;
+        CHECK_EQ(settings::normalize(m).silence, 4);
+        CHECK_EQ(toEngineConfig(m).silence, arbs::Engine::SILENCE_STOP_SENDING);
+        CHECK_EQ(rg01IsolatedNeutrals(toEngineConfig(m)), 0);
+    }
+    // the proxy itself still sees the mode 1 keepalive (engine config set directly, bypassing the W settings)
+    arbs::Engine::Config m1 = toEngineConfig(ArbsSettings());
+    m1.silence = 1;
+    const int n1 = rg01IsolatedNeutrals(m1);
     CHECK_MSG(n1 > 100, std::to_string(n1));
+}
+
+// ------------------------------------------------------------------------------------------------ UI2 layout table
+// CC_TASK_UI2_S2 2-4: the settings layout table app/gui/SettingsLayout.js (read with the same parser as
+// StreamingPreferences::reload). Repository files are found next to this source file.
+namespace {
+std::string repoFile(const char* rel) {
+    const std::filesystem::path p = std::filesystem::path(__FILE__).parent_path() / rel;
+    std::ifstream in(p, std::ios::binary);
+    std::stringstream ss;
+    ss << in.rdbuf();
+    return ss.str();
+}
+
+std::vector<layout::Row> loadLayout() {
+    std::vector<layout::Row> rows;
+    std::string err;
+    const std::string text = repoFile("../../gui/SettingsLayout.js");
+    CHECK_MSG(!text.empty(), "SettingsLayout.js not found");
+    CHECK_MSG(layout::parse(text, rows, &err), err);
+    return rows;
+}
+
+// settings-file keys defined in streamingpreferences.cpp (#define SER_X "key")
+std::vector<std::string> serKeys() {
+    std::vector<std::string> keys;
+    std::istringstream in(repoFile("../../settings/streamingpreferences.cpp"));
+    std::string line;
+    while (std::getline(in, line)) {
+        if (line.rfind("#define SER_", 0) != 0) continue;
+        const size_t a = line.find('"');
+        const size_t b = line.find('"', a + 1);
+        if (a != std::string::npos && b != std::string::npos) keys.push_back(line.substr(a + 1, b - a - 1));
+    }
+    return keys;
+}
+}  // namespace
+
+TEST(ui2_layout, parse_and_rules) {
+    const std::vector<layout::Row> rows = loadLayout();
+    CHECK_EQ(rows.size(), static_cast<size_t>(54));
+    const std::vector<std::string> problems = layout::validate(rows);
+    std::string all;
+    for (const std::string& p : problems) all += p + "; ";
+    CHECK_MSG(problems.empty(), all);
+    int basic = 0, advanced = 0, hidden = 0;
+    for (const layout::Row& r : rows) {
+        basic += r.tier == "basic";
+        advanced += r.tier == "advanced";
+        hidden += r.tier == "hidden";
+    }
+    CHECK_EQ(basic, 14);
+    CHECK_EQ(advanced, 37);
+    CHECK_EQ(hidden, 3);
+}
+
+// every settings key the app stores is in the table exactly once (internal keys excepted)
+TEST(ui2_layout, every_setting_key_once) {
+    const std::vector<layout::Row> rows = loadLayout();
+    const std::vector<std::string> internal = {"streamsettings", "fullscreen", "startwindowed", "defaultver", "packetsize"};
+    const std::vector<std::string> keys = serKeys();
+    CHECK(keys.size() > 50);
+    for (const std::string& k : keys) {
+        if (std::find(internal.begin(), internal.end(), k) != internal.end()) continue;
+        int n = 0;
+        for (const layout::Row& r : rows) {
+            for (const std::string& part : layout::splitKeys(r.key)) n += part == k;
+        }
+        CHECK_MSG(n == 1, k + " in table " + std::to_string(n) + " times");
+    }
+    // and every table row is a stored key or a known button/text row
+    const std::vector<std::string> nonSettings = {"arbs_status", "arbs_restore_defaults", "arbs_open_log", "arbs_about",
+                                                  "arbs_project_page"};
+    for (const layout::Row& r : rows) {
+        for (const std::string& part : layout::splitKeys(r.key)) {
+            const bool known = std::find(keys.begin(), keys.end(), part) != keys.end() ||
+                               std::find(nonSettings.begin(), nonSettings.end(), part) != nonSettings.end();
+            CHECK_MSG(known, part);
+        }
+    }
+}
+
+// hidden rows: the fixed value is what reload() hands on; silence 4 reaches the engine whatever was stored (RG-01)
+TEST(ui2_layout, hidden_fixed_reaches_engine) {
+    const std::map<std::string, std::string> fixed = layout::hiddenFixed(loadLayout());
+    CHECK_EQ(fixed.size(), static_cast<size_t>(3));
+    CHECK(fixed.count("arbssilence") == 1 && fixed.at("arbssilence") == std::to_string(settings::kSilenceFixed));
+    CHECK(fixed.count("renderer") == 1 && fixed.at("renderer") == "0");
+    CHECK(fixed.count("richpresence") == 1 && fixed.at("richpresence") == "true");
+    // reload(): stored value replaced by the fixed text, converted with toInt(), then normalised
+    ArbsSettings s;
+    s.silence = std::stoi(fixed.at("arbssilence"));
+    CHECK_EQ(toEngineConfig(s).silence, arbs::Engine::SILENCE_STOP_SENDING);
+}
+
+TEST(ui2_layout, parser_rejects_bad_rows) {
+    std::vector<layout::Row> rows;
+    std::string err;
+    const std::string head = "// LAYOUT-BEGIN\n";
+    const std::string tail = "// LAYOUT-END\n";
+    const std::string good =
+        R"(    {"key": "a/b", "common_id": "x_y", "section": "audio", "tier": "hidden", "order": 5, "fixed": 4, "label_key": "Say \"hi\""},)";
+    CHECK(layout::parse(head + good + "\n" + tail, rows, &err));
+    CHECK_EQ(rows.size(), static_cast<size_t>(1));
+    CHECK(rows[0].hasFixed && rows[0].fixed == "4" && rows[0].labelKey == "Say \"hi\"" && rows[0].line == 2);
+    CHECK(layout::splitKeys(rows[0].key) == std::vector<std::string>({"a", "b"}));
+    CHECK(layout::validate(rows).empty());
+    // field order, missing marker, wrong type
+    CHECK(!layout::parse(head + R"({"common_id": "x", "key": "a", "section": "audio", "tier": "basic", "order": 1, "fixed": null, "label_key": "L"})" + "\n" + tail, rows, &err));
+    CHECK(!layout::parse(good + "\n" + tail, rows, &err));
+    CHECK(!layout::parse(head + R"({"key": "a", "common_id": "x", "section": "audio", "tier": "basic", "order": "1", "fixed": null, "label_key": "L"})" + "\n" + tail, rows, &err));
+    // rule problems: unknown section/tier, fixed on a shown row, duplicate key
+    CHECK(layout::parse(head +
+                            R"({"key": "a", "common_id": "x", "section": "sound", "tier": "basic", "order": 1, "fixed": null, "label_key": "L"},)" "\n"
+                            R"({"key": "b", "common_id": "y", "section": "audio", "tier": "folded", "order": 1, "fixed": null, "label_key": "L"},)" "\n"
+                            R"({"key": "c", "common_id": "z", "section": "audio", "tier": "basic", "order": 1, "fixed": true, "label_key": "L"},)" "\n"
+                            R"({"key": "a", "common_id": "w", "section": "audio", "tier": "basic", "order": 1, "fixed": null, "label_key": "L"},)" "\n" +
+                            tail,
+                        rows, &err));
+    CHECK_EQ(layout::validate(rows).size(), static_cast<size_t>(4));
+}
+
+// UI2: every qsTr text of the settings page has a finished Korean translation (languages/qml_ko.ts, context
+// SettingsView), and no text on it says "ASB" (the ASB notice stays in NOTICE-ARBS.md)
+TEST(ui2_layout, korean_for_every_settings_text) {
+    const std::string qml = repoFile("../../gui/SettingsView.qml");
+    std::string ts = repoFile("../../languages/qml_ko.ts");
+    CHECK(!qml.empty() && !ts.empty());
+    const size_t c0 = ts.find("<name>SettingsView</name>");
+    CHECK(c0 != std::string::npos);
+    ts = ts.substr(c0, ts.find("</context>", c0) - c0);
+    auto xmlEscape = [](const std::string& s) {
+        std::string o;
+        for (char ch : s) {
+            if (ch == '&') o += "&amp;";
+            else if (ch == '<') o += "&lt;";
+            else if (ch == '>') o += "&gt;";
+            else if (ch == '\'') o += "&apos;";
+            else if (ch == '"') o += "&quot;";
+            else o += ch;
+        }
+        return o;
+    };
+    int texts = 0;
+    size_t pos = 0;
+    while ((pos = qml.find("qsTr(\"", pos)) != std::string::npos) {
+        pos += 6;
+        std::string s;
+        while (pos < qml.size() && qml[pos] != '"') {
+            if (qml[pos] == '\\' && pos + 1 < qml.size()) pos++;
+            s += qml[pos++];
+        }
+        texts++;
+        CHECK_MSG(s.find("ASB") == std::string::npos, s);
+        const std::string src = "<source>" + xmlEscape(s) + "</source>";
+        const size_t at = ts.find(src);
+        CHECK_MSG(at != std::string::npos, "no Korean entry: " + s);
+        if (at == std::string::npos) continue;
+        const size_t tr = ts.find("<translation", at);
+        const size_t close = ts.find('>', tr);
+        const std::string attrs = ts.substr(tr, close - tr);
+        CHECK_MSG(attrs.find("unfinished") == std::string::npos && ts.compare(close + 1, 14, "</translation>") != 0,
+                  "Korean missing: " + s);
+    }
+    CHECK(texts > 100);
+}
+
+// CC_TASK_UI2_S2: the table as CSV (key,common_id,section,tier,order,fixed,label_key), written to <scratch>\layout_W.csv;
+// client-w\scripts\arbs-w-layout-export.ps1 copies it to out\UI2\layout_W.csv
+TEST(ui2_layout, export_csv) {
+    const std::string csv = layout::toCsv(loadLayout());
+    CHECK(csv.rfind("key,common_id,section,tier,order,fixed,label_key\n", 0) == 0);
+    CHECK_EQ(std::count(csv.begin(), csv.end(), '\n'), 55);
+    CHECK(csv.find("\nwidth/height,resolution,display,basic,10,,Resolution\n") != std::string::npos);
+    CHECK(csv.find("\narbssilence,silence_mode,controller,hidden,900,4,Silence handling\n") != std::string::npos);
+    CHECK(csv.find("ASB") == std::string::npos);
+    const std::string out = scratchDir() + "\\layout_W.csv";
+    std::ofstream f(out, std::ios::binary | std::ios::trunc);
+    f << csv;
+    f.close();
+    CHECK(f.good());
 }
 
 int main(int argc, char** argv) {

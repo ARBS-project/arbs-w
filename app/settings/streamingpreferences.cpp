@@ -16,7 +16,10 @@
 #include "path.h"
 #ifdef ARBS_W
 #include "arbs/arbs_bridge.h"
+#include "arbs/arbs_layout.h"
 #include "arbs/arbs_logic.h"
+#include <QFile>
+#include <QHash>
 #endif
 
 #define SER_STREAMSETTINGS "streamsettings"
@@ -126,11 +129,48 @@ StreamingPreferences* StreamingPreferences::get(QQmlEngine *qmlEngine)
     }
 }
 
+#ifdef ARBS_W
+// UI2 (CC_TASK_UI2_S2 2-1): every hidden row of the settings layout table (app/gui/SettingsLayout.js, in qml.qrc) with
+// a "fixed" value overrides the stored value of that key when the settings are read. [count] = number of keys, -1 when
+// the table could not be read (then nothing is overridden; arbssilence stays 4 through arbs_settings.h anyway).
+static QHash<QString, QString> arbsLayoutFixedValues(int* count)
+{
+    QHash<QString, QString> out;
+    *count = -1;
+    QFile f(QStringLiteral(":/gui/SettingsLayout.js"));
+    if (!f.open(QIODevice::ReadOnly)) {
+        return out;
+    }
+    std::vector<arbsw::layout::Row> rows;
+    std::string error;
+    if (!arbsw::layout::parse(f.readAll().toStdString(), rows, &error)) {
+        qWarning() << "ARBS-W: settings layout table not read:" << QString::fromStdString(error);
+        return out;
+    }
+    for (const auto& kv : arbsw::layout::hiddenFixed(rows)) {
+        out.insert(QString::fromStdString(kv.first), QString::fromStdString(kv.second));
+    }
+    *count = out.size();
+    return out;
+}
+#endif
+
 void StreamingPreferences::reload()
 {
     QSettings settings;
+#ifdef ARBS_W
+    int layoutFixed = -1;
+    const QHash<QString, QString> fixedValues = arbsLayoutFixedValues(&layoutFixed);
+    // value of a key: the layout table's fixed value for hidden settings, otherwise the stored value or the default
+    auto readSetting = [&](const char* key, const QVariant& def) -> QVariant {
+        const auto it = fixedValues.constFind(QString::fromLatin1(key));
+        return it != fixedValues.cend() ? QVariant(it.value()) : settings.value(key, def);
+    };
+#else
+    auto readSetting = [&](const char* key, const QVariant& def) -> QVariant { return settings.value(key, def); };
+#endif
 
-    int defaultVer = settings.value(SER_DEFAULTVER, 0).toInt();
+    int defaultVer = readSetting(SER_DEFAULTVER, 0).toInt();
 
 #ifdef Q_OS_DARWIN
     recommendedFullScreenMode = WindowMode::WM_FULLSCREEN_DESKTOP;
@@ -146,82 +186,82 @@ void StreamingPreferences::reload()
     }
 #endif
 
-    width = settings.value(SER_WIDTH, 1920).toInt();
-    height = settings.value(SER_HEIGHT, 1080).toInt();
-    fps = settings.value(SER_FPS, 60).toInt();
-    enableYUV444 = settings.value(SER_YUV444, false).toBool();
-    bitrateKbps = settings.value(SER_BITRATE, getDefaultBitrate(width, height, fps, enableYUV444)).toInt();
-    unlockBitrate = settings.value(SER_UNLOCK_BITRATE, false).toBool();
-    autoAdjustBitrate = settings.value(SER_AUTOADJUSTBITRATE, true).toBool();
-    enableVsync = settings.value(SER_VSYNC, true).toBool();
-    gameOptimizations = settings.value(SER_GAMEOPTS, true).toBool();
-    playAudioOnHost = settings.value(SER_HOSTAUDIO, false).toBool();
-    multiController = settings.value(SER_MULTICONT, true).toBool();
-    enableMdns = settings.value(SER_MDNS, true).toBool();
-    quitAppAfter = settings.value(SER_QUITAPPAFTER, false).toBool();
-    absoluteMouseMode = settings.value(SER_ABSMOUSEMODE, false).toBool();
-    absoluteTouchMode = settings.value(SER_ABSTOUCHMODE, true).toBool();
-    framePacing = settings.value(SER_FRAMEPACING, false).toBool();
-    connectionWarnings = settings.value(SER_CONNWARNINGS, true).toBool();
-    configurationWarnings = settings.value(SER_CONFWARNINGS, true).toBool();
-    richPresence = settings.value(SER_RICHPRESENCE, true).toBool();
+    width = readSetting(SER_WIDTH, 1920).toInt();
+    height = readSetting(SER_HEIGHT, 1080).toInt();
+    fps = readSetting(SER_FPS, 60).toInt();
+    enableYUV444 = readSetting(SER_YUV444, false).toBool();
+    bitrateKbps = readSetting(SER_BITRATE, getDefaultBitrate(width, height, fps, enableYUV444)).toInt();
+    unlockBitrate = readSetting(SER_UNLOCK_BITRATE, false).toBool();
+    autoAdjustBitrate = readSetting(SER_AUTOADJUSTBITRATE, true).toBool();
+    enableVsync = readSetting(SER_VSYNC, true).toBool();
+    gameOptimizations = readSetting(SER_GAMEOPTS, true).toBool();
+    playAudioOnHost = readSetting(SER_HOSTAUDIO, false).toBool();
+    multiController = readSetting(SER_MULTICONT, true).toBool();
+    enableMdns = readSetting(SER_MDNS, true).toBool();
+    quitAppAfter = readSetting(SER_QUITAPPAFTER, false).toBool();
+    absoluteMouseMode = readSetting(SER_ABSMOUSEMODE, false).toBool();
+    absoluteTouchMode = readSetting(SER_ABSTOUCHMODE, true).toBool();
+    framePacing = readSetting(SER_FRAMEPACING, false).toBool();
+    connectionWarnings = readSetting(SER_CONNWARNINGS, true).toBool();
+    configurationWarnings = readSetting(SER_CONFWARNINGS, true).toBool();
+    richPresence = readSetting(SER_RICHPRESENCE, true).toBool();
 #ifdef ARBS_W
     // ARBS-W b2f (B4 feature cleanup 1, provisional decision D-B4-6, planner has not ruled): default off for a new
     // settings file (upstream: true). The checkboxes stay in the settings view, so turning them on restores upstream.
-    gamepadMouse = settings.value(SER_GAMEPADMOUSE, false).toBool();
-    detectNetworkBlocking = settings.value(SER_DETECTNETBLOCKING, false).toBool();
+    gamepadMouse = readSetting(SER_GAMEPADMOUSE, false).toBool();
+    detectNetworkBlocking = readSetting(SER_DETECTNETBLOCKING, false).toBool();
 #else
-    gamepadMouse = settings.value(SER_GAMEPADMOUSE, true).toBool();
-    detectNetworkBlocking = settings.value(SER_DETECTNETBLOCKING, true).toBool();
+    gamepadMouse = readSetting(SER_GAMEPADMOUSE, true).toBool();
+    detectNetworkBlocking = readSetting(SER_DETECTNETBLOCKING, true).toBool();
 #endif
-    showPerformanceOverlay = settings.value(SER_SHOWPERFOVERLAY, false).toBool();
-    packetSize = settings.value(SER_PACKETSIZE, 0).toInt();
-    swapMouseButtons = settings.value(SER_SWAPMOUSEBUTTONS, false).toBool();
-    muteOnFocusLoss = settings.value(SER_MUTEONFOCUSLOSS, false).toBool();
-    backgroundGamepad = settings.value(SER_BACKGROUNDGAMEPAD, false).toBool();
-    reverseScrollDirection = settings.value(SER_REVERSESCROLL, false).toBool();
-    swapFaceButtons = settings.value(SER_SWAPFACEBUTTONS, false).toBool();
-    keepAwake = settings.value(SER_KEEPAWAKE, true).toBool();
-    enableHdr = settings.value(SER_HDR, false).toBool();
-    captureSysKeysMode = static_cast<CaptureSysKeysMode>(settings.value(SER_CAPTURESYSKEYS,
+    showPerformanceOverlay = readSetting(SER_SHOWPERFOVERLAY, false).toBool();
+    packetSize = readSetting(SER_PACKETSIZE, 0).toInt();
+    swapMouseButtons = readSetting(SER_SWAPMOUSEBUTTONS, false).toBool();
+    muteOnFocusLoss = readSetting(SER_MUTEONFOCUSLOSS, false).toBool();
+    backgroundGamepad = readSetting(SER_BACKGROUNDGAMEPAD, false).toBool();
+    reverseScrollDirection = readSetting(SER_REVERSESCROLL, false).toBool();
+    swapFaceButtons = readSetting(SER_SWAPFACEBUTTONS, false).toBool();
+    keepAwake = readSetting(SER_KEEPAWAKE, true).toBool();
+    enableHdr = readSetting(SER_HDR, false).toBool();
+    captureSysKeysMode = static_cast<CaptureSysKeysMode>(readSetting(SER_CAPTURESYSKEYS,
                                                          static_cast<int>(CaptureSysKeysMode::CSK_OFF)).toInt());
-    audioConfig = static_cast<AudioConfig>(settings.value(SER_AUDIOCFG,
+    audioConfig = static_cast<AudioConfig>(readSetting(SER_AUDIOCFG,
                                                   static_cast<int>(AudioConfig::AC_STEREO)).toInt());
-    videoCodecConfig = static_cast<VideoCodecConfig>(settings.value(SER_VIDEOCFG,
+    videoCodecConfig = static_cast<VideoCodecConfig>(readSetting(SER_VIDEOCFG,
                                                   static_cast<int>(VideoCodecConfig::VCC_AUTO)).toInt());
-    videoDecoderSelection = static_cast<VideoDecoderSelection>(settings.value(SER_VIDEODEC,
+    videoDecoderSelection = static_cast<VideoDecoderSelection>(readSetting(SER_VIDEODEC,
                                                   static_cast<int>(VideoDecoderSelection::VDS_AUTO)).toInt());
-    rendererSelection = static_cast<RendererSelection>(settings.value(SER_RENDERER,
+    rendererSelection = static_cast<RendererSelection>(readSetting(SER_RENDERER,
                                                   static_cast<int>(RendererSelection::RS_AUTO)).toInt());
-    windowMode = static_cast<WindowMode>(settings.value(SER_WINDOWMODE,
+    windowMode = static_cast<WindowMode>(readSetting(SER_WINDOWMODE,
                                                         // Try to load from the old preference value too
-                                                        static_cast<int>(settings.value(SER_FULLSCREEN, true).toBool() ?
+                                                        static_cast<int>(readSetting(SER_FULLSCREEN, true).toBool() ?
                                                                              recommendedFullScreenMode : WindowMode::WM_WINDOWED)).toInt());
-    uiDisplayMode = static_cast<UIDisplayMode>(settings.value(SER_UIDISPLAYMODE,
-                                               static_cast<int>(settings.value(SER_STARTWINDOWED, true).toBool() ? UIDisplayMode::UI_WINDOWED
+    uiDisplayMode = static_cast<UIDisplayMode>(readSetting(SER_UIDISPLAYMODE,
+                                               static_cast<int>(readSetting(SER_STARTWINDOWED, true).toBool() ? UIDisplayMode::UI_WINDOWED
                                                                                                                  : UIDisplayMode::UI_MAXIMIZED)).toInt());
-    language = static_cast<Language>(settings.value(SER_LANGUAGE,
+    language = static_cast<Language>(readSetting(SER_LANGUAGE,
                                                     static_cast<int>(Language::LANG_AUTO)).toInt());
 
     // ARBS-W: values outside the allowed lists fall back to the ASB defaults (ARBS-A A1-4b)
     {
         const arbsw::ArbsSettings d;
         arbsw::ArbsSettings s;
-        s.amp = settings.value(SER_ARBS_AMP, d.amp).toInt();
-        s.gain = settings.value(SER_ARBS_GAIN, d.gain).toDouble();
-        s.gatePct = settings.value(SER_ARBS_GATE, d.gatePct).toInt();
-        s.silence = settings.value(SER_ARBS_SILENCE, d.silence).toInt();
-        s.curve = settings.value(SER_ARBS_CURVE, d.curve).toInt();
-        s.taps = settings.value(SER_ARBS_TAPS, d.taps).toInt();
-        s.jitterFixedMs = settings.value(SER_ARBS_JITTER, d.jitterFixedMs).toInt();
-        s.trigger = settings.value(SER_ARBS_TRIGGER, d.trigger).toBool();
-        s.triggerStrength = settings.value(SER_ARBS_TRIGGER_STRENGTH, d.triggerStrength).toInt();
-        s.verbose = settings.value(SER_ARBS_VERBOSE, d.verbose).toBool();
-        s.apexFirst = settings.value(SER_ARBS_APEX_FIRST, d.apexFirst).toBool();
-        s.apexOnly = settings.value(SER_ARBS_APEX_ONLY, d.apexOnly).toBool();
+        s.amp = readSetting(SER_ARBS_AMP, d.amp).toInt();
+        s.gain = readSetting(SER_ARBS_GAIN, d.gain).toDouble();
+        s.gatePct = readSetting(SER_ARBS_GATE, d.gatePct).toInt();
+        s.silence = readSetting(SER_ARBS_SILENCE, d.silence).toInt();
+        s.curve = readSetting(SER_ARBS_CURVE, d.curve).toInt();
+        s.taps = readSetting(SER_ARBS_TAPS, d.taps).toInt();
+        s.jitterFixedMs = readSetting(SER_ARBS_JITTER, d.jitterFixedMs).toInt();
+        s.trigger = readSetting(SER_ARBS_TRIGGER, d.trigger).toBool();
+        s.triggerStrength = readSetting(SER_ARBS_TRIGGER_STRENGTH, d.triggerStrength).toInt();
+        s.verbose = readSetting(SER_ARBS_VERBOSE, d.verbose).toBool();
+        s.apexFirst = readSetting(SER_ARBS_APEX_FIRST, d.apexFirst).toBool();
+        s.apexOnly = readSetting(SER_ARBS_APEX_ONLY, d.apexOnly).toBool();
         setArbsSettings(arbsw::settings::normalize(s));
     }
-    checkForUpdates = settings.value(SER_CHECKFORUPDATES, false).toBool();
+    checkForUpdates = readSetting(SER_CHECKFORUPDATES, false).toBool();
 
     // B4b F1/F2 (D-B4b-1): record the source of the defaults in question (key present in the settings file or not).
     // Read only - nothing is written here. The ARBS log line is a no-op before ArbsBridge::initEarly (dump mode).
@@ -234,6 +274,9 @@ void StreamingPreferences::reload()
     arbsSource.netBlockFromFile = settings.contains(SER_DETECTNETBLOCKING);
     arbsSource.silence = arbsSilence;
     arbsSource.silenceFromFile = settings.contains(SER_ARBS_SILENCE);
+#ifdef ARBS_W
+    arbsSource.layoutFixed = layoutFixed;
+#endif
 #ifdef ARBS_W
     ArbsBridge::log(arbsw::prefsSourceLine(arbsSource).c_str());
 #endif

@@ -49,7 +49,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File "%ARBSDIR%\..\..\scripts\arb
 if errorlevel 1 exit /b 4
 
 echo [arbs-w-tests] compile
-cl %FLAGS% /c "%CORE%\src\*.cpp" "%ARBSDIR%\arbs_logic.cpp" "%ARBSDIR%\arbs_identity.cpp" "%ARBSDIR%\arbs_update.cpp" "%ARBSDIR%\arbs_log.cpp" "%ARBSDIR%\win_clock.cpp" "%ARBSDIR%\win_hid_port.cpp" "%HERE%\test_arbs_w.cpp" /Fo"%BUILD%\obj\\"
+cl %FLAGS% /c "%CORE%\src\*.cpp" "%ARBSDIR%\arbs_logic.cpp" "%ARBSDIR%\arbs_identity.cpp" "%ARBSDIR%\arbs_layout.cpp" "%ARBSDIR%\arbs_update.cpp" "%ARBSDIR%\arbs_log.cpp" "%ARBSDIR%\win_clock.cpp" "%ARBSDIR%\win_hid_port.cpp" "%HERE%\test_arbs_w.cpp" /Fo"%BUILD%\obj\\"
 if errorlevel 1 exit /b 2
 link /nologo /OUT:"%BUILD%\arbs_w_tests.exe" "%BUILD%\obj\*.obj" hid.lib setupapi.lib avrt.lib
 if errorlevel 1 exit /b 3

@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // ARBS-W settings (B2 D9, CC_TASK_B2 3-4). Same items, allowed values and defaults as ARBS-A ArbsSettings.java:57-69
-// (ASB defaults), except silence = 4 (D-B4c-1, intentional difference, ASB_PARITY row 13; ASB/ARBS-A = 1). Pure C++ (no Qt) so that the normalisation rules are unit-tested; StreamingPreferences stores them.
+// (ASB defaults), except silence = 4 (D-B4c-1, intentional difference, ASB_PARITY row 13; ASB = 1). Pure C++ (no Qt) so that the normalisation rules are unit-tested; StreamingPreferences stores them.
+// UI2 (ARBS-W 0.1.3, RG-01): the silence option is gone from the settings view and mode 4 is fixed, same rule as ARBS-A
+// 0.1.2 - a stored 1..3 is read as 4 (kSilenceValues below) and saved as 4 the next time the settings are saved.
 // A stored value outside the allowed list is replaced by the default below when read (ARBS-A A1-4b lesson).
 #pragma once
 
@@ -12,7 +14,7 @@ struct ArbsSettings {
     int amp = 127;              // amplitude cap (0..127). list_arbs_apex_amp
     double gain = 1.0;          // gain G. list_arbs_apex_gain
     int gatePct = 0;            // noise gate %FS, 0 = off. list_arbs_gate
-    int silence = 4;            // silence handling mode 1..4. list_arbs_silence_mode. D-B4c-1: W default 4 (ASB = 1)
+    int silence = 4;            // silence handling mode. UI2/RG-01: always 4 (send nothing while silent); see kSilenceValues
     int curve = 0;              // 0 = ASB curve, 1 = tanh. list_arbs_curve
     int taps = 321;             // FIR taps. list_arbs_filter
     int jitterFixedMs = 0;      // 0 = auto (p95 + 4 ms). list_arbs_jitter_fixed
@@ -34,6 +36,7 @@ struct PrefsSource {
     bool netBlockFromFile = false;
     int silence = 4;                   // arbssilence value in use (after normalisation). Same as ArbsSettings (D-B4c-1)
     bool silenceFromFile = false;
+    int layoutFixed = -1;              // UI2: hidden settings with a fixed value read from SettingsLayout.js (-1 = table not read)
 };
 
 namespace settings {
@@ -41,7 +44,11 @@ namespace settings {
 constexpr int kAmpValues[] = {0, 10, 20, 30, 40, 50, 60, 80, 100, 127};
 constexpr double kGainValues[] = {1.0, 2.0, 3.0, 4.0, 6.0, 8.0};
 constexpr int kGateValues[] = {0, 1, 2, 4};
-constexpr int kSilenceValues[] = {1, 2, 3, 4};
+// UI2 (RG-01, A 0.1.2 rule): only mode 4 is allowed, so any stored 1..3 (or anything else) becomes 4.
+// Mode 1 = 50 ms neutral keepalive = the faint APEX motor noise (EA-H033-R-02). Same value as the "fixed" of the
+// arbssilence row in app/gui/SettingsLayout.js (checked by test ui2_layout.hidden_fixed_reaches_engine).
+constexpr int kSilenceFixed = 4;
+constexpr int kSilenceValues[] = {kSilenceFixed};
 constexpr int kCurveValues[] = {0, 1};
 constexpr int kTapsValues[] = {161, 321, 641};
 constexpr int kJitterValues[] = {0, 16, 24, 32, 48, 64, 80};

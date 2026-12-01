@@ -1192,6 +1192,216 @@
         <source>Automatically detect blocked connections (Recommended)</source>
         <translation>차단된 연결 자동 감지 (권장)</translation>
     </message>
+    <message>
+        <location filename="../gui/SettingsView.qml"/>
+        <source>Display</source>
+        <translation>화면</translation>
+    </message>
+    <message>
+        <location filename="../gui/SettingsView.qml"/>
+        <source>Controller · APEX</source>
+        <translation>컨트롤러 · APEX</translation>
+    </message>
+    <message>
+        <location filename="../gui/SettingsView.qml"/>
+        <source>Audio</source>
+        <translation>소리</translation>
+    </message>
+    <message>
+        <location filename="../gui/SettingsView.qml"/>
+        <source>Input</source>
+        <translation>입력</translation>
+    </message>
+    <message>
+        <location filename="../gui/SettingsView.qml"/>
+        <source>Connection</source>
+        <translation>연결</translation>
+    </message>
+    <message>
+        <location filename="../gui/SettingsView.qml"/>
+        <source>Diagnostics · logs</source>
+        <translation>진단 · 로그</translation>
+    </message>
+    <message>
+        <location filename="../gui/SettingsView.qml"/>
+        <source>About</source>
+        <translation>정보</translation>
+    </message>
+    <message>
+        <location filename="../gui/SettingsView.qml"/>
+        <source>Resolution</source>
+        <translation>해상도</translation>
+    </message>
+    <message>
+        <location filename="../gui/SettingsView.qml"/>
+        <source>Frame rate (FPS)</source>
+        <translation>초당 프레임 (FPS)</translation>
+    </message>
+    <message>
+        <location filename="../gui/SettingsView.qml"/>
+        <source>Play audio on the host PC too</source>
+        <translation>호스트 PC에서도 소리 재생</translation>
+    </message>
+    <message>
+        <location filename="../gui/SettingsView.qml"/>
+        <source>Mute audio stream when ARBS-W is not the active window</source>
+        <translation>ARBS-W가 활성 창이 아닐 때 오디오 스트림 음소거</translation>
+    </message>
+    <message>
+        <location filename="../gui/SettingsView.qml"/>
+        <source>Mutes the stream audio when you Alt+Tab out of the stream or click on a different window.</source>
+        <translation>스트림에서 Alt+Tab으로 나가거나 다른 창을 클릭하면 스트림 소리를 음소거합니다.</translation>
+    </message>
+    <message>
+        <location filename="../gui/SettingsView.qml"/>
+        <source>You must restart ARBS-W for this change to take effect</source>
+        <translation>이 변경 사항을 적용하려면 ARBS-W를 다시 시작해야 합니다</translation>
+    </message>
+    <message>
+        <location filename="../gui/SettingsView.qml"/>
+        <source>NOTE: Certain keyboard shortcuts like Ctrl+Alt+Del on Windows cannot be intercepted by any application, including ARBS-W.</source>
+        <translation>참고: Windows의 Ctrl+Alt+Del 같은 일부 단축키는 ARBS-W를 포함한 어떤 프로그램도 가로챌 수 없습니다.</translation>
+    </message>
+    <message>
+        <location filename="../gui/SettingsView.qml"/>
+        <source>Process gamepad input when ARBS-W is in the background</source>
+        <translation>ARBS-W가 백그라운드에 있을 때도 게임패드 입력 처리</translation>
+    </message>
+    <message>
+        <location filename="../gui/SettingsView.qml"/>
+        <source>Allows ARBS-W to capture gamepad inputs even if it&apos;s not the current window in focus</source>
+        <translation>ARBS-W 창이 앞에 있지 않아도 게임패드 입력을 받습니다</translation>
+    </message>
+    <message>
+        <location filename="../gui/SettingsView.qml"/>
+        <source>Renderer</source>
+        <translation>렌더러</translation>
+    </message>
+    <message>
+        <location filename="../gui/SettingsView.qml"/>
+        <source>Automatically detect blocked connections</source>
+        <translation>차단된 연결 자동 감지</translation>
+    </message>
+    <message>
+        <location filename="../gui/SettingsView.qml"/>
+        <source>Applies from the next stream. Last APEX state: %1</source>
+        <translation>다음 스트림부터 적용됩니다. 마지막 APEX 상태: %1</translation>
+    </message>
+    <message>
+        <location filename="../gui/SettingsView.qml"/>
+        <source>While streaming: Ctrl+Alt+Shift+H = stop/resume APEX output, Ctrl+Alt+Shift+J = reconnect APEX</source>
+        <translation>스트리밍 중: Ctrl+Alt+Shift+H = APEX 출력 멈춤/다시 시작, Ctrl+Alt+Shift+J = APEX 다시 연결</translation>
+    </message>
+    <message>
+        <location filename="../gui/SettingsView.qml"/>
+        <source>APEX vibration strength (default %1)</source>
+        <translation>APEX 진동 세기 (기본 %1)</translation>
+    </message>
+    <message>
+        <location filename="../gui/SettingsView.qml"/>
+        <source>%1 (default)</source>
+        <translation>%1 (기본)</translation>
+    </message>
+    <message>
+        <location filename="../gui/SettingsView.qml"/>
+        <source>Vibration gain (default %1)</source>
+        <translation>진동 증폭 (기본 %1)</translation>
+    </message>
+    <message>
+        <location filename="../gui/SettingsView.qml"/>
+        <source>Noise gate (default off)</source>
+        <translation>잡음 게이트 (기본 끔)</translation>
+    </message>
+    <message>
+        <location filename="../gui/SettingsView.qml"/>
+        <source>Off (default)</source>
+        <translation>끔 (기본)</translation>
+    </message>
+    <message>
+        <location filename="../gui/SettingsView.qml"/>
+        <source>Amplitude curve (default standard)</source>
+        <translation>증폭 곡선 (기본 표준)</translation>
+    </message>
+    <message>
+        <location filename="../gui/SettingsView.qml"/>
+        <source>Standard (default)</source>
+        <translation>표준 (기본)</translation>
+    </message>
+    <message>
+        <location filename="../gui/SettingsView.qml"/>
+        <source>Filter length (default %1)</source>
+        <translation>필터 길이 (기본 %1)</translation>
+    </message>
+    <message>
+        <location filename="../gui/SettingsView.qml"/>
+        <source>Vibration delay buffer (default automatic)</source>
+        <translation>진동 지연 버퍼 (기본 자동)</translation>
+    </message>
+    <message>
+        <location filename="../gui/SettingsView.qml"/>
+        <source>Automatic: p95 + 4 ms (default)</source>
+        <translation>자동: p95 + 4 ms (기본)</translation>
+    </message>
+    <message>
+        <location filename="../gui/SettingsView.qml"/>
+        <source>Fixed %1 ms</source>
+        <translation>고정 %1 ms</translation>
+    </message>
+    <message>
+        <location filename="../gui/SettingsView.qml"/>
+        <source>APEX trigger vibration (adaptive trigger effects on the APEX triggers)</source>
+        <translation>APEX 트리거 진동 (적응형 트리거 효과를 APEX 트리거 진동으로)</translation>
+    </message>
+    <message>
+        <location filename="../gui/SettingsView.qml"/>
+        <source>Trigger vibration strength (default %1)</source>
+        <translation>트리거 진동 세기 (기본 %1)</translation>
+    </message>
+    <message>
+        <location filename="../gui/SettingsView.qml"/>
+        <source>APEX only: hide other gamepads from the host while the APEX is connected (default on)</source>
+        <translation>APEX만 사용: APEX가 연결된 동안 다른 게임패드를 호스트에 숨김 (기본 켬)</translation>
+    </message>
+    <message>
+        <location filename="../gui/SettingsView.qml"/>
+        <source>APEX first: report the APEX as gamepad #1 (player 1), other gamepads after it (default on, used when APEX only is off)</source>
+        <translation>APEX를 1번으로: APEX를 게임패드 #1(1P)로, 다른 게임패드는 그 뒤로 (기본 켬, &apos;APEX만 사용&apos;을 끈 경우에 쓰임)</translation>
+    </message>
+    <message>
+        <location filename="../gui/SettingsView.qml"/>
+        <source>Verbose APEX log (keep per-second lines after 20 MB)</source>
+        <translation>APEX 자세한 로그 (20 MB가 넘어도 1초 기록 유지)</translation>
+    </message>
+    <message>
+        <location filename="../gui/SettingsView.qml"/>
+        <source>Restore defaults</source>
+        <translation>기본값 복원</translation>
+    </message>
+    <message>
+        <location filename="../gui/SettingsView.qml"/>
+        <source>Open log folder</source>
+        <translation>로그 폴더 열기</translation>
+    </message>
+    <message>
+        <location filename="../gui/SettingsView.qml"/>
+        <source>Check for ARBS-W updates at startup (off by default)</source>
+        <translation>시작할 때 ARBS-W 업데이트 확인 (기본 끔)</translation>
+    </message>
+    <message>
+        <location filename="../gui/SettingsView.qml"/>
+        <source>ARBS-W %1 · based on Moonlight-qt %2 · GPL-3.0</source>
+        <translation>ARBS-W %1 · Moonlight-qt %2 기반 · GPL-3.0</translation>
+    </message>
+    <message>
+        <location filename="../gui/SettingsView.qml"/>
+        <source>Open project page</source>
+        <translation>프로젝트 페이지 열기</translation>
+    </message>
+    <message>
+        <location filename="../gui/SettingsView.qml"/>
+        <source>A custom resolution may not change the host display resolution. You may need to set it on the host or in the game.</source>
+        <translation>사용자 지정 해상도는 호스트 디스플레이 해상도를 바꾸지 않을 수 있습니다. 호스트나 게임에서 직접 설정해야 할 수 있습니다.</translation>
+    </message>
 </context>
 <context>
     <name>StreamSegue</name>
