@@ -2714,6 +2714,50 @@ TEST(r1b_update, user_agent_and_endpoint) {
     CHECK(std::string(arbsw::kLatestReleaseApiUrl) == "https://api.github.com/repos/arbs-project/arbs-w/releases/latest");
 }
 
+// H033 RG-01 "APEX 잔류 진동" (docs/REGRESSION_WATCH.md 4-1 T5/T6, W side). The engine scenarios themselves are in
+// corerbs-core	ests	est_rg01.cpp (run_tests.bat rg01). Here: the settings ARBS-W really hands to the engine
+// (new install, Restore defaults, out-of-list value) give silence mode 4, and with that config 10 s of silence after
+// activation sends no isolated neutral 0x57 (the faint motor noise of mode 1).
+namespace {
+int rg01IsolatedNeutrals(const arbs::Engine::Config& cfg) {
+    fake::FakeClock clock;
+    fake::CaptureLog log(&clock);
+    arbs::Engine eng(clock, log);
+    const int64_t t0 = clock.nowNs();
+    auto owned = std::make_unique<fake::FakePort>(clock);
+    fake::FakePort* port = owned.get();
+    eng.attach(std::move(owned), arbs::Engine::StartMode::Inline);
+    eng.setControllerNumber(0);
+    eng.onSessionStart(cfg);
+    eng.onInputSeen();
+    clock.setLimit(t0 + 10500 * fake::MS, [&] { eng.requestTerminate("test end"); });
+    eng.runLoop();
+    int64_t first = -1;
+    int isolated = 0;
+    for (const fake::Written& w : port->writes) {
+        if (!w.is57()) continue;
+        CHECK(w.gripNeutral());
+        if (first < 0) first = w.t;
+        else if (w.t >= first + 500 * fake::MS && w.t < t0 + 10400 * fake::MS) isolated++;
+    }
+    CHECK(first >= 0);
+    return isolated;
+}
+}  // namespace
+
+TEST(rg01_w, default_settings_send_nothing_while_idle) {
+    CHECK_EQ(ArbsSettings().silence, 4);
+    CHECK_EQ(toEngineConfig(ArbsSettings()).silence, arbs::Engine::SILENCE_STOP_SENDING);
+    ArbsSettings bad;
+    bad.silence = 9;
+    CHECK_EQ(settings::normalize(bad).silence, 4);
+    CHECK_EQ(rg01IsolatedNeutrals(toEngineConfig(ArbsSettings())), 0);
+    ArbsSettings m1;
+    m1.silence = 1;  // user-chosen mode 1 is kept (W never migrates) and the proxy shows its keepalive
+    const int n1 = rg01IsolatedNeutrals(toEngineConfig(m1));
+    CHECK_MSG(n1 > 100, std::to_string(n1));
+}
+
 int main(int argc, char** argv) {
     if (argc > 1) scratchDir() = argv[1];
     const std::string filter = argc > 2 ? argv[2] : "";
